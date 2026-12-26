@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Ask about your filter</title>
+<style>
+  html, body { height: 100%; margin: 0; background: #F5F7F3; color: #0E2B2E; font: 16px/1.45 system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; }
+  h1 { font: 500 26px/1.2 "Noto Serif", Georgia, serif; margin: 16px 20px 4px; }
+  #sample { margin: 0 20px 12px; color: #5B7072; }
+  #chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  #chat > * { flex: 1; min-height: 0; }
+  #problem { margin: 20px; }
+</style>
+</head>
+<body>
+<h1>Ask about your filter</h1>
+<p id="sample"></p>
+<main id="chat"></main>
+<p id="problem" hidden>The chat could not load. Check your internet connection and open Ask again. The Find screen works without internet.</p>
+<script>
+  const params = new URLSearchParams(location.search);
+  const question = params.get('q') || '';
+  document.getElementById('sample').textContent = question;
+
+  // The chat speaks MCP to /mcp. In the app there is no server behind that
+  // address: the message goes to Kotlin (AskBridge) and the answer comes back.
+  const waiting = new Map();
+  let calls = 0;
+  if (window.FilterTools) {
+    FilterTools.onmessage = (event) => {
+      const answer = JSON.parse(event.data);
+      waiting.get(answer.call)?.(answer);
+      waiting.delete(answer.call);
+    };
+    const webFetch = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const request = new Request(input, init);
+      if (new URL(request.url).pathname !== '/mcp') return webFetch(input, init);
+      if (request.method !== 'POST') return new Response(null, { status: 405 });
+      const body = await request.text();
+      const answer = await new Promise((done) => {
+        const call = ++calls;
+        waiting.set(call, done);
+        FilterTools.postMessage(JSON.stringify({ call, body }));
+      });
+      return new Response(answer.body || null, { status: answer.status, headers: { 'content-type': 'application/json' } });
+    };
+  }
+
+  const chat = document.createElement('aiconnect-chat');
+  if (window.FilterTools) chat.setAttribute('mcp', '/mcp');
+  chat.setAttribute('system', 'You help people in a laboratory choose a syringe or membrane filter. Always call recommend_filter or check_compatibility before you name a filter, and explain the result in short, plain words. The sample now chosen in the app: ' + question);
+  chat.setAttribute('credit', '');
+  document.getElementById('chat').append(chat);
+
+  const script = document.createElement('script');
+  script.src = 'https://cdn.jsdelivr.net/npm/@tensorpass/aiconnect-elements@0.1.27/dist/aiconnect-elements.js';
+  script.dataset.siteKey = params.get('key') || '';
+  script.onerror = () => { document.getElementById('problem').hidden = false; };
+  document.head.append(script);
+</script>
+</body>
+</html>
