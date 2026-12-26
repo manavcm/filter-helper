@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Filter Helper</string>
+    <color name="paper">#F5F7F3</color>
+    <color name="ink">#0E2B2E</color>
+    <style name="Theme.FilterHelper" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/paper</item>
+    </style>
+</resources>
